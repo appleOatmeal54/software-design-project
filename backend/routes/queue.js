@@ -18,7 +18,7 @@ const { getServiceById } = require("../data/servicesData");
 const { addNotification } = require("../data/notificationData");
 const { addHistory } = require("../data/historyData");
 
-// Priority weights: High first, then Medium, then Low.
+// Priority weights: High first, then Medium , then Low.
 const priorityWeight = {
     High: 3,
     high: 3,
@@ -58,22 +58,9 @@ function getSortedQueue(serviceId) {
         userName: entry.userName,
         position: index + 1
     }));
-}
 
-// Convert numeric positions into ordinal text.
-function getPositionText(position) {
-    const positions = {
-        1: "first",
-        2: "second",
-        3: "third",
-        4: "fourth",
-        5: "fifth",
-        6: "sixth",
-        7: "seventh",
-        8: "eighth",
-        9: "ninth",
-        10: "tenth"
-    };
+
+// Deleted Get position, Text
 
     if (positions[position]) return positions[position];
 
@@ -90,6 +77,8 @@ function getPositionText(position) {
         default: return `${position}th`;
     }
 }
+    
+
 
 // 1. GET /queue - View all waiting entries or filter by serviceId.
 router.get("/", (req, res) => {
@@ -418,27 +407,47 @@ router.post("/serve", (req, res) => {
                 serviceId: String(serviceId)
             }
         );
-
+        // Smart Queue Features
         const updatedQueue = getSortedQueue(serviceId);
+        const duration = Number(service.expectedDuration) || 15;
 
         updatedQueue.forEach((entry, index) => {
             const newPosition = index + 1;
+            const waitUntilTurn = (newPosition - 1) * duration;
+            const previousWait = newPosition * duration;
 
-            const message = newPosition === 1
-                ? "You are next in line!"
-                : `You moved to ${getPositionText(newPosition)} position`;
-
-            addNotification(
-                entry.email,
-                "Queue Update",
-                message,
-                {
-                    type: newPosition === 1
-                        ? "next_in_line"
-                        : "position_update",
-                    serviceId: String(serviceId)
-                }
-            );
+            if (newPosition === 1) {
+                addNotification(
+                    entry.email,
+                    "Queue Update",
+                    `You are next in line for ${service.name}!`,
+                    {
+                        type: "next_in_line",
+                        serviceId: String(serviceId)
+                    }
+                );
+            } else if (waitUntilTurn <= 15 && previousWait > 15) {
+                addNotification(
+                    entry.email,
+                    "15-Minute Reminder",
+                    `Almost your turn! Estimated wait for ${service.name} is about ${waitUntilTurn} minutes.`,
+                    {
+                        type: "smart_reminder_15",
+                        serviceId: String(serviceId)
+                    }
+                );
+            } else if (waitUntilTurn <= 30 && previousWait > 30) {
+                addNotification(
+                    entry.email,
+                    "30-Minute Reminder",
+                    `Heads up! Estimated wait for ${service.name} is about ${waitUntilTurn} minutes.`,
+                    {
+                        type: "smart_reminder_30",
+                        serviceId: String(serviceId)
+                    }
+                );
+            }
+            // Users further than 30 min away (or between milestones) are not spammed
         });
 
         return res.status(200).json({
