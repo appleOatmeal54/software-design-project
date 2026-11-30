@@ -216,7 +216,8 @@ function serveNextQueueEntry(queueId) {
 
     db.prepare(`
         UPDATE QueueEntry
-        SET status = 'served'
+        SET status = 'served',
+            served_time = CURRENT_TIMESTAMP
         WHERE entry_id = ?
     `).run(nextEntry.id);
 

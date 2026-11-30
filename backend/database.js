@@ -37,6 +37,18 @@ const queueEntryColumns = db
     .prepare("PRAGMA table_info(QueueEntry)")
     .all();
 
+// Add served_time column for reporting.
+const hasServedTimeColumn = queueEntryColumns.some(
+    column => column.name === "served_time"
+);
+
+if (!hasServedTimeColumn) {
+    db.exec(`
+        ALTER TABLE QueueEntry
+        ADD COLUMN served_time DATETIME
+    `);
+}
+
 const hasPriorityColumn = queueEntryColumns.some(
     column => column.name === "priority"
 );
