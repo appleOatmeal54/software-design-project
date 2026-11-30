@@ -19,6 +19,7 @@ const queueRoutes = require("./routes/queue");
 const notificationRoutes = require("./routes/notifications");
 const historyRoutes = require("./routes/history");
 const profileRoutes = require("./routes/profile");
+const reportRoutes = require("./routes/reports");
 const app = express();
 const PORT = 3000;
 
@@ -32,6 +33,7 @@ app.use("/services", servicesRoutes);
 app.use("/queue", queueRoutes);
 app.use("/notifications", notificationRoutes);
 app.use("/history", historyRoutes);
+app.use("/api/admin/reports", reportRoutes);
 
 
 const JWT_SECRET = process.env.JWT_SECRET;
