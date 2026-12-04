@@ -121,12 +121,41 @@
     color: white;
 }
 
+/* Override browser autofill styling */
+.input-box input:autofill {
+    box-shadow: 0 0 0 1000px #55545f inset;
+    color: white;
+}
+
+.input-box input:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px #55545f inset;
+    -webkit-text-fill-color: white;
+}
+
 .input-box i {
     position: absolute;
     top: 50%;
     right: 20px;
     transform: translateY(-50%);
     font-size: 20px;
+}
+
+/* Show and hide password button */
+.toggle-password {
+    position: absolute;
+    top: 50%;
+    right: 20px;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    color: white;
+    cursor: pointer;
+    font-size: 20px;
+}
+
+.toggle-password i {
+    position: static;
+    transform: none;
 }
 
 /* ========================================
