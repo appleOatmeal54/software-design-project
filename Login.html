@@ -357,7 +357,7 @@
 
                 // Check whether the login credentials are valid
                 if (!response.ok) {
-                    alert(data.message);
+                    showToast(data.message);
                     return;
                 }
 
@@ -382,7 +382,7 @@
             } catch (error) {
                 // Display an error if the login request fails
                 console.error("Login error:", error);
-                alert("Unable to complete login. Please try again.");
+                showToast("Unable to complete login. Please try again.");
             }
         });
  
