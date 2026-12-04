@@ -58,9 +58,22 @@ function getSortedQueue(serviceId) {
         userName: entry.userName,
         position: index + 1
     }));
-
-
-// Deleted Get position, Text
+}
+    
+// Convert numeric positions into ordinal text.
+function getPositionText(position) {
+    const positions = {
+        1: "first",
+        2: "second",
+        3: "third",
+        4: "fourth",
+        5: "fifth",
+        6: "sixth",
+        7: "seventh",
+        8: "eighth",
+        9: "ninth",
+        10: "tenth"
+    };
 
     if (positions[position]) return positions[position];
 
@@ -77,8 +90,56 @@ function getSortedQueue(serviceId) {
         default: return `${position}th`;
     }
 }
-    
 
+function notifyQueueUpdates(serviceId, service, previousQueue, updatedQueue) {
+    const duration = Number(service.expectedDuration) || 15;
+
+    const previousPositions = new Map(
+        previousQueue.map((entry, index) => [
+            String(entry.id),
+            index + 1
+        ])
+    );
+
+    updatedQueue.forEach((entry, index) => {
+        const newPosition = index + 1;
+        const oldPosition = previousPositions.get(String(entry.id));
+
+        if (oldPosition === undefined) return;
+
+        const oldWait = oldPosition * duration;
+        const newWait = newPosition * duration;
+
+        if (oldPosition - newPosition === 1) {
+            let message;
+
+            if (newPosition === 1) {
+                message = `You are next in line for ${service.name}`;
+            } else {
+                message = `You are ${getPositionText(newPosition)} in line for ${service.name}`;
+            }
+
+            let popupMessage = "";
+
+            if (newWait > 15 && newWait <= 30 && oldWait > 30) {
+                popupMessage = " and will be served in about 30 minutes";
+            } else if (newWait <= 15 && oldWait > 15) {
+                popupMessage = " and will be served in about 15 minutes";
+            }
+
+            addNotification(
+                entry.email,
+                "Queue Update",
+                message + popupMessage,
+                {
+                    type: newPosition === 1 ? "next_in_line" : "position_update",
+                    serviceId: String(serviceId),
+                    popupMessage: popupMessage
+                }
+            );
+        }
+    });
+}
 
 // 1. GET /queue - View all waiting entries or filter by serviceId.
 router.get("/", (req, res) => {
@@ -316,6 +377,7 @@ router.post("/leave", (req, res) => {
 
         const isAdminRemoval = action === "remove";
 
+        const previousQueue = getSortedQueue(serviceId);
         cancelQueueEntry(entry.id);
 
         const outcome = isAdminRemoval ? "Removed" : "Left";
@@ -332,6 +394,16 @@ router.post("/leave", (req, res) => {
                 type: isAdminRemoval ? "admin_removed" : "user_left",
                 serviceId: String(serviceId)
             }
+        );
+
+        // Notify remaining users if their positions or wait times improve.
+        const updatedQueue = getSortedQueue(serviceId);
+
+        notifyQueueUpdates(
+            serviceId,
+            service,
+            previousQueue,
+            updatedQueue
         );
 
         return res.status(200).json({
@@ -401,54 +473,22 @@ router.post("/serve", (req, res) => {
         addNotification(
             servedUser.email,
             "Service Complete",
-            `${service.name} has served you!`,
+            `${service.name} has served you`,
             {
                 type: "served",
                 serviceId: String(serviceId)
             }
         );
+        
         // Smart Queue Features
         const updatedQueue = getSortedQueue(serviceId);
-        const duration = Number(service.expectedDuration) || 15;
 
-        updatedQueue.forEach((entry, index) => {
-            const newPosition = index + 1;
-            const waitUntilTurn = (newPosition - 1) * duration;
-            const previousWait = newPosition * duration;
-
-            if (newPosition === 1) {
-                addNotification(
-                    entry.email,
-                    "Queue Update",
-                    `You are next in line for ${service.name}!`,
-                    {
-                        type: "next_in_line",
-                        serviceId: String(serviceId)
-                    }
-                );
-            } else if (waitUntilTurn <= 15 && previousWait > 15) {
-                addNotification(
-                    entry.email,
-                    "15-Minute Reminder",
-                    `Almost your turn! Estimated wait for ${service.name} is about ${waitUntilTurn} minutes.`,
-                    {
-                        type: "smart_reminder_15",
-                        serviceId: String(serviceId)
-                    }
-                );
-            } else if (waitUntilTurn <= 30 && previousWait > 30) {
-                addNotification(
-                    entry.email,
-                    "30-Minute Reminder",
-                    `Heads up! Estimated wait for ${service.name} is about ${waitUntilTurn} minutes.`,
-                    {
-                        type: "smart_reminder_30",
-                        serviceId: String(serviceId)
-                    }
-                );
-            }
-            // Users further than 30 min away (or between milestones) are not spammed
-        });
+        notifyQueueUpdates(
+            serviceId,
+            service,
+            sortedQueue,
+            updatedQueue
+        );
 
         return res.status(200).json({
             message: `Now serving ${servedUser.fullName}`,

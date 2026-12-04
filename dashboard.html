@@ -792,12 +792,17 @@
                 data.notifications.forEach(notification => {
                     const update = document.createElement("li");
 
+                    // Remove the additional wait-time sentence from the Updates page.
+                    const updateMessage = notification.message
+                        .replace(/ and will be served in about (15|30) minutes\.?/, "");
+
                     update.innerHTML =
                         "<i class='bx bx-log-in-circle'></i>" +
-                        notification.message;
+                        updateMessage;
 
                     notificationList.append(update);
 
+                    // The popup still receives the complete notification message.
                     if (
                         notificationsInitialized &&
                         !previousIds.has(notification.id)
